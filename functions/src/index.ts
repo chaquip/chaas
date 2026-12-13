@@ -9,3 +9,4 @@ export {sendPaymentLink} from './sendPaymentLink.js';
 export {handleSumUpWebhook} from './handleSumUpWebhook.js';
 export {getPaymentLinkForSlackUser} from './getPaymentLinkForSlackUser.js';
 export {sendDebtReminders} from './sendDebtReminders.js';
+export {weeklyDebtReminders} from './weeklyDebtReminders.js';

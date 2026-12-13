@@ -22,9 +22,17 @@ const getDebt = (account: Account): number =>
 const isWithin = (value: number, min = -Infinity, max = Infinity): boolean =>
   value >= min && value <= max;
 
+const matches = (
+  debt: number,
+  daysInactive: number,
+  filters: DebtReminderFilters,
+): boolean =>
+  isWithin(debt, filters.minDebt, filters.maxDebt) &&
+  isWithin(daysInactive, filters.minDaysInactive, filters.maxDaysInactive);
+
 export const selectAccountsToRemind = (
   accounts: Account[],
-  filters: DebtReminderFilters,
+  rules: DebtReminderFilters[],
   now: number,
 ): AccountWithDebt[] =>
   accounts
@@ -34,9 +42,7 @@ export const selectAccountsToRemind = (
       const daysInactive =
         (now - account.activity.lastPurchaseTimestamp) / MS_PER_DAY;
       return (
-        debt > 0 &&
-        isWithin(debt, filters.minDebt, filters.maxDebt) &&
-        isWithin(daysInactive, filters.minDaysInactive, filters.maxDaysInactive)
+        debt > 0 && rules.some((rule) => matches(debt, daysInactive, rule))
       );
     })
     .sort((a, b) => b.debt - a.debt);
@@ -63,7 +69,7 @@ export interface DebtRemindersResults {
 
 export interface DebtRemindersOptions {
   firestore: Firestore;
-  filters: DebtReminderFilters;
+  rules: DebtReminderFilters[];
   slackBotToken?: string;
   dryRun?: boolean;
 }
@@ -79,11 +85,11 @@ const toResult = ({account, debt}: AccountWithDebt): ReminderResult => ({
 export const executeDebtReminders = async (
   options: DebtRemindersOptions,
 ): Promise<DebtRemindersResults> => {
-  const {firestore, filters, slackBotToken, dryRun = false} = options;
+  const {firestore, rules, slackBotToken, dryRun = false} = options;
 
   const snapshot = await firestore.collection('accounts').get();
   const accounts = snapshot.docs.map((doc) => doc.data() as Account);
-  const reminders = selectAccountsToRemind(accounts, filters, Date.now());
+  const reminders = selectAccountsToRemind(accounts, rules, Date.now());
 
   const results: DebtRemindersResults = {
     summary: {total: reminders.length, sent: 0, failed: 0},

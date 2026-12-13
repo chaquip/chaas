@@ -52,7 +52,7 @@ describe('sendDebtReminders', () => {
 
     expect(mockExecuteDebtReminders).toHaveBeenCalledWith({
       firestore: 'mock-firestore',
-      filters: {},
+      rules: [{}],
       dryRun: true,
       slackBotToken: undefined,
     });
@@ -72,7 +72,7 @@ describe('sendDebtReminders', () => {
 
     expect(mockExecuteDebtReminders).toHaveBeenCalledWith({
       firestore: 'mock-firestore',
-      filters: {minDebt: 5, minDaysInactive: 30, maxDaysInactive: 180},
+      rules: [{minDebt: 5, minDaysInactive: 30, maxDaysInactive: 180}],
       dryRun: false,
       slackBotToken: 'fake-token',
     });

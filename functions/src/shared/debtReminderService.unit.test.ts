@@ -48,7 +48,7 @@ describe('selectAccountsToRemind', () => {
   const now = Date.now();
   const daysAgo = (days: number) => now - days * MS_PER_DAY;
   const ids = (accounts: Account[], filters = {}) =>
-    selectAccountsToRemind(accounts, filters, now).map((r) => r.account.id);
+    selectAccountsToRemind(accounts, [filters], now).map((r) => r.account.id);
 
   it('returns every employee in debt, biggest debt first, without filters', () => {
     const accounts = [
@@ -56,7 +56,7 @@ describe('selectAccountsToRemind', () => {
       makeAccount({id: 'big', totalPurchased: 15, totalPaid: 2}),
     ];
 
-    const result = selectAccountsToRemind(accounts, {}, now);
+    const result = selectAccountsToRemind(accounts, [{}], now);
 
     expect(result.map((r) => [r.account.id, r.debt])).toEqual([
       ['big', 13],
@@ -101,6 +101,35 @@ describe('selectAccountsToRemind', () => {
     ]);
   });
 
+  it('keeps accounts matching any rule, once', () => {
+    const accounts = [
+      makeAccount({id: 'big', totalPurchased: 20, lastPurchaseTimestamp: now}),
+      makeAccount({
+        id: 'idle',
+        totalPurchased: 2,
+        lastPurchaseTimestamp: daysAgo(200),
+      }),
+      makeAccount({
+        id: 'both',
+        totalPurchased: 12,
+        lastPurchaseTimestamp: daysAgo(200),
+      }),
+      makeAccount({
+        id: 'neither',
+        totalPurchased: 2,
+        lastPurchaseTimestamp: now,
+      }),
+    ];
+
+    const result = selectAccountsToRemind(
+      accounts,
+      [{minDebt: 10}, {minDaysInactive: 180}],
+      now,
+    );
+
+    expect(result.map((r) => r.account.id)).toEqual(['big', 'both', 'idle']);
+  });
+
   it('treats an account that never purchased as inactive', () => {
     const accounts = [makeAccount({id: 'never', totalPurchased: 2})];
 
@@ -131,7 +160,7 @@ describe('executeDebtReminders', () => {
 
     const results = await executeDebtReminders({
       firestore,
-      filters: {minDebt: 10},
+      rules: [{minDebt: 10}],
       dryRun: true,
     });
 
@@ -156,7 +185,7 @@ describe('executeDebtReminders', () => {
 
     const results = await executeDebtReminders({
       firestore,
-      filters: {},
+      rules: [{}],
       slackBotToken: 'fake-token',
     });
 
@@ -179,7 +208,7 @@ describe('executeDebtReminders', () => {
 
     const results = await executeDebtReminders({
       firestore,
-      filters: {},
+      rules: [{}],
       slackBotToken: 'fake-token',
     });
 
@@ -194,7 +223,7 @@ describe('executeDebtReminders', () => {
     ]);
 
     await expect(
-      executeDebtReminders({firestore, filters: {}}),
+      executeDebtReminders({firestore, rules: [{}]}),
     ).rejects.toThrow('slackBotToken is required');
   });
 });
