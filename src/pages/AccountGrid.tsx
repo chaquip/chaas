@@ -7,11 +7,17 @@ import {
   Button,
   ButtonGroup,
   HStack,
+  IconButton,
+  Menu,
+  MenuButton,
+  MenuDivider,
+  MenuItem,
+  MenuList,
   Text,
   useToast,
   useDisclosure,
 } from '@chakra-ui/react';
-import {RepeatIcon} from '@chakra-ui/icons';
+import {RepeatIcon, SettingsIcon} from '@chakra-ui/icons';
 import {getFunctions, httpsCallable} from 'firebase/functions';
 import type {Account} from '../models';
 import {
@@ -172,9 +178,26 @@ export const AccountGrid = () => {
               }}
               ref={focusableElementRef}
             />
-            <Button onClick={() => void logOut()} variant={'ghost'} size={'md'}>
-              Log out
-            </Button>
+            <Menu>
+              <MenuButton
+                as={IconButton}
+                icon={<SettingsIcon />}
+                aria-label={'Menu'}
+                variant={'ghost'}
+                size={'md'}
+                isLoading={isUpdating}
+              />
+              <MenuList>
+                <MenuItem
+                  icon={<RepeatIcon />}
+                  onClick={() => void handleSyncUsers()}
+                >
+                  Sync Users
+                </MenuItem>
+                <MenuDivider />
+                <MenuItem onClick={() => void logOut()}>Log out</MenuItem>
+              </MenuList>
+            </Menu>
           </HStack>
         </Box>
         <Box
@@ -184,7 +207,7 @@ export const AccountGrid = () => {
           px={8}
           py={3}
         >
-          <HStack spacing={3} justify={'space-between'} position={'relative'}>
+          <HStack spacing={3} justify={'space-between'}>
             <Box>
               <HStack spacing={2} mb={2}>
                 <Text
@@ -296,31 +319,14 @@ export const AccountGrid = () => {
                 </ButtonGroup>
               </HStack>
             </Box>
-            <Box
-              position={'absolute'}
-              left={'50%'}
-              transform={'translateX(-50%)'}
-            >
-              {balanceMetrics && (
-                <GlobalBalanceDisplay
-                  totalOwed={balanceMetrics.totalOwed}
-                  totalOverpaid={balanceMetrics.totalOverpaid}
-                  employeeDebt={balanceMetrics.employeeDebt}
-                  nonEmployeeDebt={balanceMetrics.nonEmployeeDebt}
-                />
-              )}
-            </Box>
-            <Button
-              onClick={() => void handleSyncUsers()}
-              leftIcon={<RepeatIcon />}
-              colorScheme={'blue'}
-              variant={'outline'}
-              size={'sm'}
-              isLoading={isUpdating}
-              loadingText={'Syncing...'}
-            >
-              Sync Users
-            </Button>
+            {balanceMetrics && (
+              <GlobalBalanceDisplay
+                totalOwed={balanceMetrics.totalOwed}
+                totalOverpaid={balanceMetrics.totalOverpaid}
+                employeeDebt={balanceMetrics.employeeDebt}
+                nonEmployeeDebt={balanceMetrics.nonEmployeeDebt}
+              />
+            )}
           </HStack>
         </Box>
         <Box px={8} py={8}>
