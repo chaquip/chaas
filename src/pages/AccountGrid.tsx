@@ -7,15 +7,17 @@ import {
   Button,
   ButtonGroup,
   HStack,
+  IconButton,
   Menu,
   MenuButton,
+  MenuDivider,
   MenuItem,
   MenuList,
   Text,
   useToast,
   useDisclosure,
 } from '@chakra-ui/react';
-import {BellIcon, ChevronDownIcon, RepeatIcon} from '@chakra-ui/icons';
+import {BellIcon, RepeatIcon, SettingsIcon} from '@chakra-ui/icons';
 import {getFunctions, httpsCallable} from 'firebase/functions';
 import type {Account} from '../models';
 import {
@@ -215,9 +217,32 @@ export const AccountGrid = () => {
               }}
               ref={focusableElementRef}
             />
-            <Button onClick={() => void logOut()} variant={'ghost'} size={'md'}>
-              Log out
-            </Button>
+            <Menu>
+              <MenuButton
+                as={IconButton}
+                icon={<SettingsIcon />}
+                aria-label={'Menu'}
+                variant={'ghost'}
+                size={'md'}
+                isLoading={isUpdating || isLoadingDebtReminders}
+              />
+              <MenuList>
+                <MenuItem
+                  icon={<RepeatIcon />}
+                  onClick={() => void handleSyncUsers()}
+                >
+                  Sync Users
+                </MenuItem>
+                <MenuItem
+                  icon={<BellIcon />}
+                  onClick={() => void handleDebtRemindersDryRun()}
+                >
+                  Debt Reminders (dry run)
+                </MenuItem>
+                <MenuDivider />
+                <MenuItem onClick={() => void logOut()}>Log out</MenuItem>
+              </MenuList>
+            </Menu>
           </HStack>
         </Box>
         <Box
@@ -353,33 +378,6 @@ export const AccountGrid = () => {
                 />
               )}
             </Box>
-            <Menu>
-              <MenuButton
-                as={Button}
-                rightIcon={<ChevronDownIcon />}
-                colorScheme={'blue'}
-                variant={'outline'}
-                size={'sm'}
-                isLoading={isUpdating || isLoadingDebtReminders}
-                loadingText={isUpdating ? 'Syncing...' : 'Checking...'}
-              >
-                Admin
-              </MenuButton>
-              <MenuList>
-                <MenuItem
-                  icon={<RepeatIcon />}
-                  onClick={() => void handleSyncUsers()}
-                >
-                  Sync Users
-                </MenuItem>
-                <MenuItem
-                  icon={<BellIcon />}
-                  onClick={() => void handleDebtRemindersDryRun()}
-                >
-                  Debt Reminders (dry run)
-                </MenuItem>
-              </MenuList>
-            </Menu>
           </HStack>
         </Box>
         <Box px={8} py={8}>
