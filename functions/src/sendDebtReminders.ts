@@ -52,7 +52,7 @@ export const sendDebtReminders = onCall(
     try {
       return await executeDebtReminders({
         firestore: getFirestore(),
-        filters,
+        rules: [filters],
         dryRun,
         slackBotToken: dryRun ? undefined : slackBotToken.value(),
       });
