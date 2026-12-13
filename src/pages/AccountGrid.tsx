@@ -252,7 +252,7 @@ export const AccountGrid = () => {
           px={8}
           py={3}
         >
-          <HStack spacing={3} justify={'space-between'} position={'relative'}>
+          <HStack spacing={3} justify={'space-between'}>
             <Box>
               <HStack spacing={2} mb={2}>
                 <Text
@@ -364,20 +364,14 @@ export const AccountGrid = () => {
                 </ButtonGroup>
               </HStack>
             </Box>
-            <Box
-              position={'absolute'}
-              left={'50%'}
-              transform={'translateX(-50%)'}
-            >
-              {balanceMetrics && (
-                <GlobalBalanceDisplay
-                  totalOwed={balanceMetrics.totalOwed}
-                  totalOverpaid={balanceMetrics.totalOverpaid}
-                  employeeDebt={balanceMetrics.employeeDebt}
-                  nonEmployeeDebt={balanceMetrics.nonEmployeeDebt}
-                />
-              )}
-            </Box>
+            {balanceMetrics && (
+              <GlobalBalanceDisplay
+                totalOwed={balanceMetrics.totalOwed}
+                totalOverpaid={balanceMetrics.totalOverpaid}
+                employeeDebt={balanceMetrics.employeeDebt}
+                nonEmployeeDebt={balanceMetrics.nonEmployeeDebt}
+              />
+            )}
           </HStack>
         </Box>
         <Box px={8} py={8}>
