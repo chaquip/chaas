@@ -35,34 +35,51 @@ type DebtRemindersModalProps = {
   onClose: () => void;
 };
 
-type FilterKey = keyof DebtReminderFilters;
-type FilterInputs = Record<FilterKey, string>;
+type FilterInputs = {
+  minDebt: string;
+  maxDebt: string;
+  lastPurchaseAfter: string;
+  lastPurchaseBefore: string;
+};
 
-const FILTER_FIELDS: {key: FilterKey; label: string}[] = [
-  {key: 'minDebt', label: 'Min debt (€)'},
-  {key: 'maxDebt', label: 'Max debt (€)'},
-  {key: 'minDaysInactive', label: 'Min days since last purchase'},
-  {key: 'maxDaysInactive', label: 'Max days since last purchase'},
+const FILTER_FIELDS: {
+  key: keyof FilterInputs;
+  label: string;
+  type: 'number' | 'date';
+}[] = [
+  {key: 'minDebt', label: 'Min debt (€)', type: 'number'},
+  {key: 'maxDebt', label: 'Max debt (€)', type: 'number'},
+  {key: 'lastPurchaseAfter', label: 'Last purchase after', type: 'date'},
+  {key: 'lastPurchaseBefore', label: 'Last purchase before', type: 'date'},
 ];
 
 const EMPTY_INPUTS: FilterInputs = {
   minDebt: '',
   maxDebt: '',
-  minDaysInactive: '',
-  maxDaysInactive: '',
+  lastPurchaseAfter: '',
+  lastPurchaseBefore: '',
 };
 
-const toFilters = (inputs: FilterInputs): DebtReminderFilters =>
-  Object.fromEntries(
-    Object.entries(inputs)
-      .filter(([, value]) => value !== '')
-      .map(([key, value]) => [key, Number(value)]),
-  );
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+const daysSince = (date: string, now: number): number =>
+  Math.max(0, (now - new Date(`${date}T00:00`).getTime()) / MS_PER_DAY);
+
+const toFilters = (inputs: FilterInputs, now: number): DebtReminderFilters => {
+  const filters: DebtReminderFilters = {};
+  if (inputs.minDebt) filters.minDebt = Number(inputs.minDebt);
+  if (inputs.maxDebt) filters.maxDebt = Number(inputs.maxDebt);
+  if (inputs.lastPurchaseBefore)
+    filters.minDaysInactive = daysSince(inputs.lastPurchaseBefore, now);
+  if (inputs.lastPurchaseAfter)
+    filters.maxDaysInactive = daysSince(inputs.lastPurchaseAfter, now);
+  return filters;
+};
 
 const formatLastSeen = (timestamp: number): string => {
   if (timestamp === 0) return 'Never';
   const now = Date.now();
-  const days = Math.floor((now - timestamp) / (24 * 60 * 60 * 1000));
+  const days = Math.floor((now - timestamp) / MS_PER_DAY);
   if (days === 0) return 'Today';
   if (days === 1) return '1 day ago';
   if (days < 30) return `${String(days)} days ago`;
@@ -87,7 +104,10 @@ export const DebtRemindersModal = ({
         DebtReminderFilters & {dryRun: boolean},
         DebtRemindersResults
       >(getFunctions(), 'sendDebtReminders');
-      const response = await sendDebtReminders({...toFilters(inputs), dryRun});
+      const response = await sendDebtReminders({
+        ...toFilters(inputs, Date.now()),
+        dryRun,
+      });
       setResults(response.data);
     } catch (err) {
       toast({
@@ -105,10 +125,15 @@ export const DebtRemindersModal = ({
 
   const canSend = results?.dryRun === true && results.summary.total > 0;
 
+  const handleClose = () => {
+    setResults(null);
+    onClose();
+  };
+
   return (
     <Modal
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={handleClose}
       size={'xl'}
       scrollBehavior={'inside'}
     >
@@ -120,12 +145,12 @@ export const DebtRemindersModal = ({
         <ModalBody>
           <VStack spacing={6} align={'stretch'}>
             <SimpleGrid columns={2} spacing={3}>
-              {FILTER_FIELDS.map(({key, label}) => (
+              {FILTER_FIELDS.map(({key, label, type}) => (
                 <FormControl key={key}>
                   <FormLabel fontSize={'sm'}>{label}</FormLabel>
                   <Input
-                    type={'number'}
-                    min={0}
+                    type={type}
+                    min={type === 'number' ? 0 : undefined}
                     size={'sm'}
                     value={inputs[key]}
                     onChange={(event) => {

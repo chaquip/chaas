@@ -1,5 +1,6 @@
-import {describe, it, expect, vi, beforeEach} from 'vitest';
+import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
 import userEvent from '@testing-library/user-event';
+import {fireEvent} from '@testing-library/react';
 import {renderWithChakra} from '../utils/tests';
 import {DebtRemindersModal} from './DebtRemindersModal';
 import type {DebtRemindersResults} from '../types/debtRemindersResults';
@@ -38,27 +39,39 @@ const makeResults = (
   ...overrides,
 });
 
-const renderModal = () =>
-  renderWithChakra(<DebtRemindersModal isOpen={true} onClose={vi.fn()} />);
+const renderModal = (onClose = vi.fn()) =>
+  renderWithChakra(<DebtRemindersModal isOpen={true} onClose={onClose} />);
 
 describe('DebtRemindersModal', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('previews reminders for the filled filters as a dry run', async () => {
+    vi.useFakeTimers({toFake: ['Date']});
+    vi.setSystemTime(new Date('2026-12-13T12:00'));
     mockSendDebtReminders.mockResolvedValue({data: makeResults()});
     const user = userEvent.setup();
     const {getByLabelText, getByRole, getAllByRole, findByText} = renderModal();
 
     await user.type(getByLabelText('Min debt (€)'), '5');
-    await user.type(getByLabelText('Min days since last purchase'), '30');
+    fireEvent.change(getByLabelText('Last purchase after'), {
+      target: {value: '2026-11-03'},
+    });
+    fireEvent.change(getByLabelText('Last purchase before'), {
+      target: {value: '2026-11-13'},
+    });
     await user.click(getByRole('button', {name: 'Preview'}));
 
     expect(await findByText('2 to remind')).toBeInTheDocument();
     expect(mockSendDebtReminders).toHaveBeenCalledWith({
       minDebt: 5,
-      minDaysInactive: 30,
+      minDaysInactive: 30.5,
+      maxDaysInactive: 40.5,
       dryRun: true,
     });
     const dataRows = getAllByRole('row').slice(1);
@@ -111,6 +124,20 @@ describe('DebtRemindersModal', () => {
 
     expect(queryByText('2 to remind')).not.toBeInTheDocument();
     expect(queryByRole('button', {name: /Send reminders/})).toBeNull();
+  });
+
+  it('clears the list when the modal is closed', async () => {
+    mockSendDebtReminders.mockResolvedValue({data: makeResults()});
+    const onClose = vi.fn();
+    const user = userEvent.setup();
+    const {getByRole, findByText, queryByText} = renderModal(onClose);
+
+    await user.click(getByRole('button', {name: 'Preview'}));
+    await findByText('2 to remind');
+    await user.click(getByRole('button', {name: 'Close'}));
+
+    expect(onClose).toHaveBeenCalled();
+    expect(queryByText('2 to remind')).not.toBeInTheDocument();
   });
 
   it('shows an empty state when no one matches', async () => {
