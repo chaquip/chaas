@@ -8,11 +8,13 @@ import {
   ModalFooter,
   ModalCloseButton,
   Button,
+  ButtonGroup,
   VStack,
-  SimpleGrid,
-  FormControl,
-  FormLabel,
-  Input,
+  HStack,
+  RangeSlider,
+  RangeSliderTrack,
+  RangeSliderFilledTrack,
+  RangeSliderThumb,
   Badge,
   Text,
   Box,
@@ -35,46 +37,35 @@ type DebtRemindersModalProps = {
   onClose: () => void;
 };
 
-type FilterInputs = {
-  minDebt: string;
-  maxDebt: string;
-  lastPurchaseAfter: string;
-  lastPurchaseBefore: string;
-};
+type DebtRange = [number, number];
 
-const FILTER_FIELDS: {
-  key: keyof FilterInputs;
-  label: string;
-  type: 'number' | 'date';
-}[] = [
-  {key: 'minDebt', label: 'Min debt (€)', type: 'number'},
-  {key: 'maxDebt', label: 'Max debt (€)', type: 'number'},
-  {key: 'lastPurchaseAfter', label: 'Last purchase after', type: 'date'},
-  {key: 'lastPurchaseBefore', label: 'Last purchase before', type: 'date'},
+const DEBT_SLIDER_MAX = 50;
+const FULL_DEBT_RANGE: DebtRange = [0, DEBT_SLIDER_MAX];
+
+const INACTIVITY_PRESETS: {label: string; days?: number}[] = [
+  {label: 'Any'},
+  {label: '1 week', days: 7},
+  {label: '1 month', days: 30},
+  {label: '3 months', days: 90},
+  {label: '6 months', days: 180},
+  {label: '1 year', days: 365},
 ];
-
-const EMPTY_INPUTS: FilterInputs = {
-  minDebt: '',
-  maxDebt: '',
-  lastPurchaseAfter: '',
-  lastPurchaseBefore: '',
-};
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
-const daysSince = (date: string, now: number): number =>
-  Math.max(0, (now - new Date(`${date}T00:00`).getTime()) / MS_PER_DAY);
-
-const toFilters = (inputs: FilterInputs, now: number): DebtReminderFilters => {
+const toFilters = (
+  [minDebt, maxDebt]: DebtRange,
+  minDaysInactive?: number,
+): DebtReminderFilters => {
   const filters: DebtReminderFilters = {};
-  if (inputs.minDebt) filters.minDebt = Number(inputs.minDebt);
-  if (inputs.maxDebt) filters.maxDebt = Number(inputs.maxDebt);
-  if (inputs.lastPurchaseBefore)
-    filters.minDaysInactive = daysSince(inputs.lastPurchaseBefore, now);
-  if (inputs.lastPurchaseAfter)
-    filters.maxDaysInactive = daysSince(inputs.lastPurchaseAfter, now);
+  if (minDebt > 0) filters.minDebt = minDebt;
+  if (maxDebt < DEBT_SLIDER_MAX) filters.maxDebt = maxDebt;
+  if (minDaysInactive !== undefined) filters.minDaysInactive = minDaysInactive;
   return filters;
 };
+
+const formatDebtRange = ([minDebt, maxDebt]: DebtRange): string =>
+  `${String(minDebt)}€ – ${maxDebt < DEBT_SLIDER_MAX ? `${String(maxDebt)}€` : 'any'}`;
 
 const formatLastSeen = (timestamp: number): string => {
   if (timestamp === 0) return 'Never';
@@ -93,7 +84,8 @@ export const DebtRemindersModal = ({
   onClose,
 }: DebtRemindersModalProps) => {
   const toast = useToast();
-  const [inputs, setInputs] = useState<FilterInputs>(EMPTY_INPUTS);
+  const [debtRange, setDebtRange] = useState<DebtRange>(FULL_DEBT_RANGE);
+  const [minDaysInactive, setMinDaysInactive] = useState<number>();
   const [results, setResults] = useState<DebtRemindersResults | null>(null);
   const [running, setRunning] = useState<'preview' | 'send' | null>(null);
 
@@ -105,7 +97,7 @@ export const DebtRemindersModal = ({
         DebtRemindersResults
       >(getFunctions(), 'sendDebtReminders');
       const response = await sendDebtReminders({
-        ...toFilters(inputs, Date.now()),
+        ...toFilters(debtRange, minDaysInactive),
         dryRun,
       });
       setResults(response.data);
@@ -134,7 +126,7 @@ export const DebtRemindersModal = ({
     <Modal
       isOpen={isOpen}
       onClose={handleClose}
-      size={'xl'}
+      size={'2xl'}
       scrollBehavior={'inside'}
     >
       <ModalOverlay />
@@ -144,23 +136,60 @@ export const DebtRemindersModal = ({
 
         <ModalBody>
           <VStack spacing={6} align={'stretch'}>
-            <SimpleGrid columns={2} spacing={3}>
-              {FILTER_FIELDS.map(({key, label, type}) => (
-                <FormControl key={key}>
-                  <FormLabel fontSize={'sm'}>{label}</FormLabel>
-                  <Input
-                    type={type}
-                    min={type === 'number' ? 0 : undefined}
-                    size={'sm'}
-                    value={inputs[key]}
-                    onChange={(event) => {
-                      setInputs({...inputs, [key]: event.target.value});
+            <Box>
+              <HStack justify={'space-between'} mb={2}>
+                <Text fontSize={'sm'} fontWeight={'semibold'}>
+                  Debt
+                </Text>
+                <Text fontSize={'sm'}>{formatDebtRange(debtRange)}</Text>
+              </HStack>
+              <Box px={4}>
+                <RangeSlider
+                  aria-label={['Min debt', 'Max debt']}
+                  min={0}
+                  max={DEBT_SLIDER_MAX}
+                  value={debtRange}
+                  onChange={(value) => {
+                    setDebtRange(value as DebtRange);
+                    setResults(null);
+                  }}
+                >
+                  <RangeSliderTrack h={2}>
+                    <RangeSliderFilledTrack />
+                  </RangeSliderTrack>
+                  <RangeSliderThumb index={0} boxSize={8} />
+                  <RangeSliderThumb index={1} boxSize={8} />
+                </RangeSlider>
+              </Box>
+            </Box>
+
+            <Box>
+              <Text fontSize={'sm'} fontWeight={'semibold'} mb={2}>
+                No purchase for
+              </Text>
+              <ButtonGroup isAttached variant={'outline'} colorScheme={'blue'}>
+                {INACTIVITY_PRESETS.map(({label, days}) => (
+                  <Button
+                    key={label}
+                    variant={minDaysInactive === days ? 'solid' : 'outline'}
+                    onClick={() => {
+                      setMinDaysInactive(days);
                       setResults(null);
                     }}
-                  />
-                </FormControl>
-              ))}
-            </SimpleGrid>
+                  >
+                    {label}
+                  </Button>
+                ))}
+              </ButtonGroup>
+              {minDaysInactive !== undefined && (
+                <Text fontSize={'sm'} color={'gray.600'} mt={2}>
+                  Last purchase before{' '}
+                  {new Date(
+                    Date.now() - minDaysInactive * MS_PER_DAY,
+                  ).toLocaleDateString()}
+                </Text>
+              )}
+            </Box>
 
             {results && (
               <Box>

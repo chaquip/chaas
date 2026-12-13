@@ -1,6 +1,5 @@
-import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
+import {describe, it, expect, vi, beforeEach} from 'vitest';
 import userEvent from '@testing-library/user-event';
-import {fireEvent} from '@testing-library/react';
 import {renderWithChakra} from '../utils/tests';
 import {DebtRemindersModal} from './DebtRemindersModal';
 import type {DebtRemindersResults} from '../types/debtRemindersResults';
@@ -42,36 +41,47 @@ const makeResults = (
 const renderModal = (onClose = vi.fn()) =>
   renderWithChakra(<DebtRemindersModal isOpen={true} onClose={onClose} />);
 
+// jsdom drops the thumb focus after each change inside the modal, so refocus before every key press
+const pressOnSlider = async (
+  slider: () => HTMLElement,
+  key: string,
+  times: number,
+) => {
+  for (let i = 0; i < times; i++) {
+    slider().focus();
+    await userEvent.keyboard(`{${key}}`);
+  }
+};
+
 describe('DebtRemindersModal', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it('previews reminders for the filled filters as a dry run', async () => {
-    vi.useFakeTimers({toFake: ['Date']});
-    vi.setSystemTime(new Date('2026-12-13T12:00'));
+  it('previews reminders for the chosen debt range and inactivity as a dry run', async () => {
     mockSendDebtReminders.mockResolvedValue({data: makeResults()});
     const user = userEvent.setup();
-    const {getByLabelText, getByRole, getAllByRole, findByText} = renderModal();
+    const {getByRole, getAllByRole, getByText, findByText} = renderModal();
 
-    await user.type(getByLabelText('Min debt (€)'), '5');
-    fireEvent.change(getByLabelText('Last purchase after'), {
-      target: {value: '2026-11-03'},
-    });
-    fireEvent.change(getByLabelText('Last purchase before'), {
-      target: {value: '2026-11-13'},
-    });
+    await pressOnSlider(
+      () => getByRole('slider', {name: 'Min debt'}),
+      'PageUp',
+      2,
+    );
+    await pressOnSlider(
+      () => getByRole('slider', {name: 'Max debt'}),
+      'PageDown',
+      4,
+    );
+    await user.click(getByRole('button', {name: '6 months'}));
     await user.click(getByRole('button', {name: 'Preview'}));
 
+    expect(getByText('10€ – 30€')).toBeInTheDocument();
     expect(await findByText('2 to remind')).toBeInTheDocument();
     expect(mockSendDebtReminders).toHaveBeenCalledWith({
-      minDebt: 5,
-      minDaysInactive: 30.5,
-      maxDaysInactive: 40.5,
+      minDebt: 10,
+      maxDebt: 30,
+      minDaysInactive: 180,
       dryRun: true,
     });
     const dataRows = getAllByRole('row').slice(1);
@@ -79,6 +89,18 @@ describe('DebtRemindersModal', () => {
     expect(dataRows[0].textContent).toContain('15.00€');
     expect(dataRows[0].textContent).toContain('2 days ago');
     expect(dataRows[1].textContent).toContain('Alice');
+  });
+
+  it('sends no filters for the full debt range and any inactivity', async () => {
+    mockSendDebtReminders.mockResolvedValue({data: makeResults()});
+    const user = userEvent.setup();
+    const {getByRole, getByText, findByText} = renderModal();
+
+    await user.click(getByRole('button', {name: 'Preview'}));
+
+    expect(getByText('0€ – any')).toBeInTheDocument();
+    await findByText('2 to remind');
+    expect(mockSendDebtReminders).toHaveBeenCalledWith({dryRun: true});
   });
 
   it('sends reminders with the previewed filters', async () => {
@@ -96,16 +118,15 @@ describe('DebtRemindersModal', () => {
         }),
       });
     const user = userEvent.setup();
-    const {getByLabelText, getByRole, findByRole, findByText, getByText} =
-      renderModal();
+    const {getByRole, findByRole, findByText, getByText} = renderModal();
 
-    await user.type(getByLabelText('Min debt (€)'), '10');
+    await user.click(getByRole('button', {name: '1 month'}));
     await user.click(getByRole('button', {name: 'Preview'}));
     await user.click(await findByRole('button', {name: 'Send reminders (2)'}));
 
     expect(await findByText('1 sent, 1 failed')).toBeInTheDocument();
     expect(mockSendDebtReminders).toHaveBeenLastCalledWith({
-      minDebt: 10,
+      minDaysInactive: 30,
       dryRun: false,
     });
     expect(getByText('Sent')).toBeInTheDocument();
@@ -115,12 +136,11 @@ describe('DebtRemindersModal', () => {
   it('clears the preview when a filter changes', async () => {
     mockSendDebtReminders.mockResolvedValue({data: makeResults()});
     const user = userEvent.setup();
-    const {getByLabelText, getByRole, findByText, queryByText, queryByRole} =
-      renderModal();
+    const {getByRole, findByText, queryByText, queryByRole} = renderModal();
 
     await user.click(getByRole('button', {name: 'Preview'}));
     await findByText('2 to remind');
-    await user.type(getByLabelText('Max debt (€)'), '8');
+    await user.click(getByRole('button', {name: '1 year'}));
 
     expect(queryByText('2 to remind')).not.toBeInTheDocument();
     expect(queryByRole('button', {name: /Send reminders/})).toBeNull();
