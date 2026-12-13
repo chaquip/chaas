@@ -7,11 +7,15 @@ import {
   Button,
   ButtonGroup,
   HStack,
+  Menu,
+  MenuButton,
+  MenuItem,
+  MenuList,
   Text,
   useToast,
   useDisclosure,
 } from '@chakra-ui/react';
-import {RepeatIcon} from '@chakra-ui/icons';
+import {BellIcon, ChevronDownIcon, RepeatIcon} from '@chakra-ui/icons';
 import {getFunctions, httpsCallable} from 'firebase/functions';
 import type {Account} from '../models';
 import {
@@ -349,29 +353,33 @@ export const AccountGrid = () => {
                 />
               )}
             </Box>
-            <HStack spacing={2}>
-              <Button
-                onClick={() => void handleDebtRemindersDryRun()}
-                colorScheme={'orange'}
-                variant={'outline'}
-                size={'sm'}
-                isLoading={isLoadingDebtReminders}
-                loadingText={'Checking...'}
-              >
-                Debt Reminders
-              </Button>
-              <Button
-                onClick={() => void handleSyncUsers()}
-                leftIcon={<RepeatIcon />}
+            <Menu>
+              <MenuButton
+                as={Button}
+                rightIcon={<ChevronDownIcon />}
                 colorScheme={'blue'}
                 variant={'outline'}
                 size={'sm'}
-                isLoading={isUpdating}
-                loadingText={'Syncing...'}
+                isLoading={isUpdating || isLoadingDebtReminders}
+                loadingText={isUpdating ? 'Syncing...' : 'Checking...'}
               >
-                Sync Users
-              </Button>
-            </HStack>
+                Admin
+              </MenuButton>
+              <MenuList>
+                <MenuItem
+                  icon={<RepeatIcon />}
+                  onClick={() => void handleSyncUsers()}
+                >
+                  Sync Users
+                </MenuItem>
+                <MenuItem
+                  icon={<BellIcon />}
+                  onClick={() => void handleDebtRemindersDryRun()}
+                >
+                  Debt Reminders (dry run)
+                </MenuItem>
+              </MenuList>
+            </Menu>
           </HStack>
         </Box>
         <Box px={8} py={8}>
