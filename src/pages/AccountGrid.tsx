@@ -17,7 +17,7 @@ import {
   useToast,
   useDisclosure,
 } from '@chakra-ui/react';
-import {RepeatIcon, SettingsIcon} from '@chakra-ui/icons';
+import {BellIcon, RepeatIcon, SettingsIcon} from '@chakra-ui/icons';
 import {getFunctions, httpsCallable} from 'firebase/functions';
 import type {Account} from '../models';
 import {
@@ -26,6 +26,7 @@ import {
   HelpModal,
   SyncResultsModal,
   GlobalBalanceDisplay,
+  DebtRemindersModal,
 } from '../components';
 import {useAccounts, useAuth} from '../hooks';
 import {FocusableElement} from '../models';
@@ -45,6 +46,7 @@ export const AccountGrid = () => {
   const {logOut} = useAuth();
   const toast = useToast();
   const {isOpen, onOpen, onClose} = useDisclosure();
+  const debtReminders = useDisclosure();
   const [isUpdating, setIsUpdating] = useState(false);
   const [syncResults, setSyncResults] = useState<SyncResults | null>(null);
 
@@ -193,6 +195,9 @@ export const AccountGrid = () => {
                   onClick={() => void handleSyncUsers()}
                 >
                   Sync Users
+                </MenuItem>
+                <MenuItem icon={<BellIcon />} onClick={debtReminders.onOpen}>
+                  Debt Reminders
                 </MenuItem>
                 <MenuDivider />
                 <MenuItem onClick={() => void logOut()}>Log out</MenuItem>
@@ -356,6 +361,10 @@ export const AccountGrid = () => {
         isOpen={isOpen}
         onClose={onClose}
         results={syncResults}
+      />
+      <DebtRemindersModal
+        isOpen={debtReminders.isOpen}
+        onClose={debtReminders.onClose}
       />
     </FocusableElementRefContext.Provider>
   );
